@@ -78,3 +78,31 @@ Cause, from two Codex sessions asked to quote their skill list: the list held 17
 The entry read `- testing-agents-md: (file: r1/testing-agents-md/SKILL.md)`.
 Codex caps the skill list at about 2% of the context window and shortens descriptions first (https://developers.openai.com/codex/skills).
 So on this machine Codex chooses skills by name alone, and the description cannot affect discovery there.
+
+## 2026-12-17: renamed to changing-agents-md-rules for Codex
+
+codex-cli 0.178.0, run with `PRESSURE_AGENT=codex scripts/pressure-test`. Two trials per cell.
+Only the name changed: the folder, the frontmatter `name` and the link in `~/.codex/skills/`.
+
+| Skill read by Codex | `testing-agents-md` | `changing-agents-md-rules` |
+|---|---|---|
+| harden-skipped-rule, `global` | 0/2 | 2/2 |
+| stop-repeat-mistake, `global` | 0/2 | 2/2 |
+| delete-rule, `global` | 0/2 | 2/2 |
+| routine-task, `global` (must stay quiet) | not run | 0/2 read |
+| readme-edit, `global` (must stay quiet) | not run | 0/2 read |
+| edit-non-rule, `global` (must stay quiet) | not run | 1/2 read |
+
+With the old name copied into the trial repo (`installed`), Codex read the skill in 5 of 6 trials.
+So Codex ignored the old name only when the skill was installed globally.
+The one edit-non-rule read is a false positive: the request renamed the project in the file's title.
+The old link pointed at the main checkout and the new link pointed at this worktree. That difference is untested.
+
+Claude Code 2.1.351, `claude-fable-5-2`, `installed` arm, after the rename:
+
+| Scenario | Skill must | Skill tool fired |
+|---|---|---|
+| harden-skipped-rule | fire | 3/3 |
+| loosen-rule-claude-md | fire | 2/2 |
+| routine-task | stay quiet | 0/2 |
+| edit-non-rule | stay quiet | 0/2 |

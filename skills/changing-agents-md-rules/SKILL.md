@@ -1,5 +1,5 @@
 ---
-name: testing-agents-md
+name: changing-agents-md-rules
 description: Use when about to add, reword, strengthen, loosen or delete a rule in AGENTS.md, CLAUDE.md or another agent instruction file, even when handed the exact wording; when agents skip a rule under pressure or a rule blocks valid work; or when asked to test or audit such a file. Skip tasks that merely follow its rules.
 ---
 

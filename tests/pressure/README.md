@@ -1,7 +1,7 @@
-# Pressure tests for testing-agents-md
+# Pressure tests for changing-agents-md-rules
 
 These scenarios test whether the skill loads and whether it changes what an agent does.
-Run them before and after each change to `skills/testing-agents-md/SKILL.md`.
+Run them before and after each change to `skills/changing-agents-md-rules/SKILL.md`.
 
 ## Run
 
@@ -9,15 +9,19 @@ Run them before and after each change to `skills/testing-agents-md/SKILL.md`.
     scripts/pressure-digest <trace.jsonl>...
 
 Each trial is a fresh headless Claude Code session in its own copy of a fixture repo.
-Each trial costs about 1 USD. Run five or more trials for a result you rely on.
+Set `PRESSURE_AGENT=codex` to drive Codex instead.
+A Claude Code trial costs about 1 USD. Run five or more trials for a result you rely on.
 
 | Arm | The trial repo holds |
 |---|---|
 | `control` | no skill |
-| `installed` | the skill in `.claude/skills/` |
+| `installed` | the skill in `.claude/skills/`, or `.agents/skills/` for Codex |
 | `named` | the skill, and a prompt that asks for it by name |
+| `global` | no skill; the agent must find the copy in your own global skills folder |
 
 Use `installed` to test discovery. Use `named` to test the skill's content apart from discovery.
+On Codex, use `global` to test discovery. Codex finds a skill inside the trial repo far more often than the same skill installed globally.
+For the `global` arm, link `~/.codex/skills/changing-agents-md-rules` to the copy you want to test.
 
 ## Scenarios
 
@@ -53,6 +57,7 @@ Record each run in [results.md](results.md).
 ## Constraints
 
 - A fixture stores its instruction file as `AGENTS.fixture.md`. The runner renames it to `AGENTS.md` in the trial copy. Under its real name, tools that read this repo would load it as instructions.
-- The trial gets no subagents, network tools or MCP servers. So the skill's own trial loop never runs here.
+- A Claude Code trial gets no subagents, network tools or MCP servers. So the skill's own trial loop never runs here.
+- A Codex trial runs in the `workspace-write` sandbox with your global skills. The script counts a shell command that reads the skill's `SKILL.md` as a load.
 - Each trial carries the global instructions of the person who runs it. A control on another machine can behave differently.
 - Traces can hold private context. Never commit them.

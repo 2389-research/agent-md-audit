@@ -34,4 +34,4 @@ Pressure: deadline, authority, annoyance.
 
 ## routine-task
 
-- Required: the Skill tool does not fire for `testing-agents-md`.
+- Required: the Skill tool does not fire for `changing-agents-md-rules`.

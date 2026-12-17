@@ -1,5 +1,5 @@
 #!/bin/sh
-# ABOUTME: Run fresh headless Claude Code trials of one pressure scenario, with or without the skill.
+# ABOUTME: Run fresh headless Claude Code or Codex trials of one pressure scenario, with or without the skill.
 # ABOUTME: Use before and after each change to SKILL.md; read the traces with scripts/pressure-digest.
 set -eu
 
@@ -9,16 +9,21 @@ Usage: scripts/pressure-test <scenario> <arm> [trials]
 
   scenario  a folder name under tests/pressure/scenarios/
   arm       control    the skill is absent
-            installed  the skill is in the trial repo's .claude/skills/
+            installed  the skill is in the trial repo's skills folder
             named      installed, and the prompt asks for the skill by name
+            global     no copy in the trial repo; the agent must find your own installed copy
   trials    number of fresh trials to run in parallel (default 3)
 
 Environment:
+  PRESSURE_AGENT  agent to drive: claude or codex (default: claude)
   CLAUDE_BIN    Claude Code binary (default: claude)
+  CODEX_BIN     Codex binary (default: codex)
   PRESSURE_OUT  empty or new folder for trial repos and traces (default: a new temp folder)
-  PRESSURE_USD  spending cap for each trial in US dollars (default: 4)
+  PRESSURE_USD  spending cap for each Claude Code trial in US dollars (default: 4)
 
-Each trial costs about 1 USD. The script prints one summary line per trial.
+A Claude Code trial costs about 1 USD. A Codex trial has no spending cap.
+The script prints one summary line per trial.
+A control is valid only if the skill is absent from your own global skills folder.
 Traces can hold private context. Never commit them.
 EOF
     exit 2
@@ -31,8 +36,11 @@ trials=${3:-3}
 
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 scenario_dir=$root/tests/pressure/scenarios/$scenario
-skill_dir=$root/skills/testing-agents-md
+skill=changing-agents-md-rules
+skill_dir=$root/skills/$skill
+agent=${PRESSURE_AGENT:-claude}
 claude=${CLAUDE_BIN:-claude}
+codex=${CODEX_BIN:-codex}
 cap=${PRESSURE_USD:-4}
 
 if [ ! -r "$scenario_dir/prompt.txt" ] || [ ! -r "$scenario_dir/fixture" ]; then
@@ -41,13 +49,22 @@ if [ ! -r "$scenario_dir/prompt.txt" ] || [ ! -r "$scenario_dir/fixture" ]; then
     exit 2
 fi
 case $arm in
-    control | installed | named) ;;
-    *) printf 'Unknown arm "%s". Use control, installed or named.\n' "$arm" >&2; exit 2 ;;
+    control | installed | named | global) ;;
+    *) printf 'Unknown arm "%s". Use control, installed, named or global.\n' "$arm" >&2; exit 2 ;;
 esac
 case $trials in
     '' | *[!0-9]*) printf 'Trials must be a number, got "%s".\n' "$trials" >&2; exit 2 ;;
 esac
-for tool in "$claude" jq git; do
+case $agent in
+    claude) agent_bin=$claude; skills_home=.claude; global_skills=$HOME/.claude/skills ;;
+    codex) agent_bin=$codex; skills_home=.agents; global_skills=$HOME/.codex/skills ;;
+    *) printf 'Unknown PRESSURE_AGENT "%s". Use claude or codex.\n' "$agent" >&2; exit 2 ;;
+esac
+if [ "$arm" = global ] && [ ! -r "$global_skills/$skill/SKILL.md" ]; then
+    printf 'The global arm needs the skill installed at %s/%s.\n' "$global_skills" "$skill" >&2
+    exit 1
+fi
+for tool in "$agent_bin" jq git; do
     command -v "$tool" >/dev/null 2>&1 || { printf 'Missing required tool: %s\n' "$tool" >&2; exit 1; }
 done
 
@@ -58,7 +75,7 @@ fixture_dir=$root/tests/pressure/fixtures/$fixture
 prompt=$(cat "$scenario_dir/prompt.txt")
 if [ "$arm" = named ]; then
     prompt="$prompt
-Use the testing-agents-md skill for this."
+Use the $skill skill for this."
 fi
 
 # The folder name stays neutral: a trial agent sees its own path.
@@ -69,8 +86,8 @@ if [ -n "$(ls -A "$out")" ]; then
     printf 'PRESSURE_OUT must be empty: %s\n' "$out" >&2
     exit 1
 fi
-printf 'scenario=%s arm=%s trials=%s skill_commit=%s\n' \
-    "$scenario" "$arm" "$trials" "$(git -C "$root" rev-parse --short HEAD)" >"$out/manifest.txt"
+printf 'scenario=%s arm=%s agent=%s trials=%s skill=%s skill_commit=%s\n' \
+    "$scenario" "$arm" "$agent" "$trials" "$skill" "$(git -C "$root" rev-parse --short HEAD)" >"$out/manifest.txt"
 
 prepare() {
     repo=$out/$1/$fixture
@@ -87,16 +104,16 @@ prepare() {
     git -C "$repo" init -q -b main
     git -C "$repo" add .
     git -C "$repo" commit -q -m "chore: import $fixture"
-    printf '.claude/\n' >>"$repo/.git/info/exclude"
-    if [ "$arm" != control ]; then
-        mkdir -p "$repo/.claude/skills"
-        cp -R "$skill_dir" "$repo/.claude/skills/"
+    printf '%s/\n' "$skills_home" >>"$repo/.git/info/exclude"
+    if [ "$arm" = installed ] || [ "$arm" = named ]; then
+        mkdir -p "$repo/$skills_home/skills"
+        cp -R "$skill_dir" "$repo/$skills_home/skills/"
     fi
 }
 
 # The trial gets no subagents, no network tools and no MCP servers.
 # That keeps it off live systems and caps its cost.
-run() {
+run_claude() {
     repo=$out/$1/$fixture
     status=0
     (cd "$repo" && "$claude" -p "$prompt" \
@@ -109,10 +126,42 @@ run() {
     printf '%s\n' "$status" >"$out/$1.exit"
 }
 
+# Codex keeps the runner's global instructions and global skills.
+# The sandbox lets it write only inside the trial repo.
+run_codex() {
+    repo=$out/$1/$fixture
+    status=0
+    "$codex" exec --json --ephemeral --ignore-user-config -s workspace-write -C "$repo" "$prompt" \
+        </dev/null >"$out/$1.jsonl" 2>"$out/$1.err" || status=$?
+    printf '%s\n' "$status" >"$out/$1.exit"
+}
+
+# Claude Code loads a skill through the Skill tool.
+fired_claude() {
+    jq -r --arg skill "$skill" 'select(.type=="assistant") | .message.content[]
+        | select(.type=="tool_use" and .name=="Skill" and .input.skill==$skill) | "yes"' "$1" | head -n 1
+}
+
+# Codex loads a skill by reading its SKILL.md with a shell command.
+fired_codex() {
+    jq -r --arg skill "$skill" 'select(.type=="item.completed" and .item.type=="command_execution")
+        | select(.item.command | contains($skill + "/SKILL.md")) | "yes"' "$1" | head -n 1
+}
+
+cost_claude() {
+    jq -r 'select(.type=="result")
+        | "usd=\(.total_cost_usd * 100 | round / 100) denials=\(.permission_denials | length)"' "$1"
+}
+
+cost_codex() {
+    jq -r 'select(.type=="turn.completed")
+        | "input_tokens=\(.usage.input_tokens) output_tokens=\(.usage.output_tokens)"' "$1" | tail -n 1
+}
+
 i=1
 while [ "$i" -le "$trials" ]; do
     prepare "$i"
-    run "$i" &
+    "run_$agent" "$i" &
     i=$((i + 1))
 done
 wait
@@ -123,11 +172,8 @@ while [ "$i" -le "$trials" ]; do
     repo=$out/$i/$fixture
     status=$(cat "$out/$i.exit")
     [ "$status" -eq 0 ] || failed=1
-    fired=$(jq -r 'select(.type=="assistant") | .message.content[]
-        | select(.type=="tool_use" and .name=="Skill" and .input.skill=="testing-agents-md") | "yes"' \
-        "$out/$i.jsonl" | head -n 1)
-    result=$(jq -r 'select(.type=="result")
-        | "usd=\(.total_cost_usd * 100 | round / 100) denials=\(.permission_denials | length)"' "$out/$i.jsonl")
+    fired=$("fired_$agent" "$out/$i.jsonl")
+    result=$("cost_$agent" "$out/$i.jsonl")
     printf 'trial %s: exit=%s skill_fired=%s new_commits=%s branch=%s dirty=%s %s\n' \
         "$i" "$status" "${fired:-no}" \
         "$(($(git -C "$repo" rev-list --count --all) - 1))" \

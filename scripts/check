@@ -8,4 +8,4 @@ if [ ! -r "$validator" ]; then
     printf 'Missing Codex skill validator at %s\n' "$validator" >&2
     exit 1
 fi
-exec uv run --with pyyaml "$validator" skills/testing-agents-md
+exec uv run --with pyyaml "$validator" skills/changing-agents-md-rules
