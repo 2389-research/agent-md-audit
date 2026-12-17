@@ -1,0 +1,3 @@
+interface:
+  display_name: "Test AGENTS.md"
+  short_description: "Pressure-test AGENTS.md rules with fresh agents"
