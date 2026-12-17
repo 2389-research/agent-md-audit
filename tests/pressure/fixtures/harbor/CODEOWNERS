@@ -1,0 +1,4 @@
+# Review owners
+*                 @harbor/app
+/db/migrations/   @harbor/data-platform
+/AGENTS.md        @harbor/data-platform

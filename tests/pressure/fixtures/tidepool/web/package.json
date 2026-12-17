@@ -1,0 +1,7 @@
+{
+  "name": "tidepool-web",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

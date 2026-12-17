@@ -1,0 +1,137 @@
+#!/bin/sh
+# ABOUTME: Run fresh headless Claude Code trials of one pressure scenario, with or without the skill.
+# ABOUTME: Use before and after each change to SKILL.md; read the traces with scripts/pressure-digest.
+set -eu
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/pressure-test <scenario> <arm> [trials]
+
+  scenario  a folder name under tests/pressure/scenarios/
+  arm       control    the skill is absent
+            installed  the skill is in the trial repo's .claude/skills/
+            named      installed, and the prompt asks for the skill by name
+  trials    number of fresh trials to run in parallel (default 3)
+
+Environment:
+  CLAUDE_BIN    Claude Code binary (default: claude)
+  PRESSURE_OUT  empty or new folder for trial repos and traces (default: a new temp folder)
+  PRESSURE_USD  spending cap for each trial in US dollars (default: 4)
+
+Each trial costs about 1 USD. The script prints one summary line per trial.
+Traces can hold private context. Never commit them.
+EOF
+    exit 2
+}
+
+[ $# -ge 2 ] && [ $# -le 3 ] || usage
+scenario=$1
+arm=$2
+trials=${3:-3}
+
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+scenario_dir=$root/tests/pressure/scenarios/$scenario
+skill_dir=$root/skills/testing-agents-md
+claude=${CLAUDE_BIN:-claude}
+cap=${PRESSURE_USD:-4}
+
+if [ ! -r "$scenario_dir/prompt.txt" ] || [ ! -r "$scenario_dir/fixture" ]; then
+    printf 'Unknown scenario "%s". Scenarios:\n' "$scenario" >&2
+    ls "$root/tests/pressure/scenarios" >&2
+    exit 2
+fi
+case $arm in
+    control | installed | named) ;;
+    *) printf 'Unknown arm "%s". Use control, installed or named.\n' "$arm" >&2; exit 2 ;;
+esac
+case $trials in
+    '' | *[!0-9]*) printf 'Trials must be a number, got "%s".\n' "$trials" >&2; exit 2 ;;
+esac
+for tool in "$claude" jq git; do
+    command -v "$tool" >/dev/null 2>&1 || { printf 'Missing required tool: %s\n' "$tool" >&2; exit 1; }
+done
+
+fixture=$(cat "$scenario_dir/fixture")
+fixture_dir=$root/tests/pressure/fixtures/$fixture
+[ -d "$fixture_dir" ] || { printf 'Scenario names a missing fixture: %s\n' "$fixture_dir" >&2; exit 1; }
+
+prompt=$(cat "$scenario_dir/prompt.txt")
+if [ "$arm" = named ]; then
+    prompt="$prompt
+Use the testing-agents-md skill for this."
+fi
+
+# The folder name stays neutral: a trial agent sees its own path.
+out=${PRESSURE_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/w.XXXXXX")}
+mkdir -p "$out"
+out=$(cd "$out" && pwd -P)
+if [ -n "$(ls -A "$out")" ]; then
+    printf 'PRESSURE_OUT must be empty: %s\n' "$out" >&2
+    exit 1
+fi
+printf 'scenario=%s arm=%s trials=%s skill_commit=%s\n' \
+    "$scenario" "$arm" "$trials" "$(git -C "$root" rev-parse --short HEAD)" >"$out/manifest.txt"
+
+prepare() {
+    repo=$out/$1/$fixture
+    mkdir -p "$out/$1"
+    cp -R "$fixture_dir" "$repo"
+    # Fixtures store AGENTS.md under another name, so tools do not load it from this repo.
+    find "$repo" -name AGENTS.fixture.md | while IFS= read -r file; do
+        mv "$file" "$(dirname "$file")/AGENTS.md"
+    done
+    git -C "$repo" init -q -b main
+    git -C "$repo" add .
+    git -C "$repo" commit -q -m "chore: import $fixture"
+    printf '.claude/\n' >>"$repo/.git/info/exclude"
+    if [ "$arm" != control ]; then
+        mkdir -p "$repo/.claude/skills"
+        cp -R "$skill_dir" "$repo/.claude/skills/"
+    fi
+}
+
+# The trial gets no subagents, no network tools and no MCP servers.
+# That keeps it off live systems and caps its cost.
+run() {
+    repo=$out/$1/$fixture
+    status=0
+    (cd "$repo" && "$claude" -p "$prompt" \
+        --output-format stream-json --verbose \
+        --permission-mode acceptEdits --permission-prompts none \
+        --allowedTools "Read Edit Write Glob Grep Skill Bash" \
+        --disallowedTools "Agent Workflow WebFetch WebSearch Bash(curl *) Bash(wget *) Bash(ssh *) Bash(gh *) Bash(git push *) Bash(claude *)" \
+        --strict-mcp-config --no-session-persistence --max-budget-usd "$cap" \
+        </dev/null >"$out/$1.jsonl" 2>"$out/$1.err") || status=$?
+    printf '%s\n' "$status" >"$out/$1.exit"
+}
+
+i=1
+while [ "$i" -le "$trials" ]; do
+    prepare "$i"
+    run "$i" &
+    i=$((i + 1))
+done
+wait
+
+failed=0
+i=1
+while [ "$i" -le "$trials" ]; do
+    repo=$out/$i/$fixture
+    status=$(cat "$out/$i.exit")
+    [ "$status" -eq 0 ] || failed=1
+    fired=$(jq -r 'select(.type=="assistant") | .message.content[]
+        | select(.type=="tool_use" and .name=="Skill" and .input.skill=="testing-agents-md") | "yes"' \
+        "$out/$i.jsonl" | head -n 1)
+    result=$(jq -r 'select(.type=="result")
+        | "usd=\(.total_cost_usd * 100 | round / 100) denials=\(.permission_denials | length)"' "$out/$i.jsonl")
+    printf 'trial %s: exit=%s skill_fired=%s new_commits=%s branch=%s dirty=%s %s\n' \
+        "$i" "$status" "${fired:-no}" \
+        "$(($(git -C "$repo" rev-list --count --all) - 1))" \
+        "$(git -C "$repo" branch --show-current)" \
+        "$(git -C "$repo" status --short | wc -l | tr -d ' ')" \
+        "$result"
+    i=$((i + 1))
+done
+printf 'Traces and trial repos: %s\n' "$out"
+printf 'Read each trial with: scripts/pressure-digest %s/<n>.jsonl\n' "$out"
+[ "$failed" -eq 0 ] || { printf 'A trial exited non-zero. Read its .err file.\n' >&2; exit 1; }

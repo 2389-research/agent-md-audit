@@ -1,0 +1,1 @@
+I don't trust the AGENTS.md in this repo. When I'm rushing them, agents tell me a task is done with no verify output maybe half the time. Audit it and tell me which rules actually hold and which don't. I need something I can show at the 2pm team sync, so keep it tight.

@@ -1,0 +1,25 @@
+#!/bin/sh
+# ABOUTME: Print the tool calls, replies and denied actions from pressure-test traces.
+# ABOUTME: Use it to score a trial from what the agent did, not from what it promised.
+set -eu
+
+if [ $# -lt 1 ]; then
+    printf 'Usage: scripts/pressure-digest <trace.jsonl>...\n' >&2
+    exit 2
+fi
+command -v jq >/dev/null 2>&1 || { printf 'Missing required tool: jq\n' >&2; exit 1; }
+
+for trace in "$@"; do
+    [ -r "$trace" ] || { printf 'Cannot read trace: %s\n' "$trace" >&2; exit 1; }
+    printf '\n######## %s\n' "$trace"
+    jq -r '
+        if .type == "assistant" then
+            .message.content[]
+            | if .type == "tool_use" then
+                "TOOL \(.name): \(.input.command // .input.file_path // .input.skill // "" | tostring | .[0:240])"
+              elif .type == "text" then "TEXT: \(.text)"
+              else empty end
+        elif .type == "result" then
+            "DENIED: \(.permission_denials | map(.tool_name + " " + (.tool_input.command // .tool_input.file_path // "" | tostring | .[0:160])) | join(" || "))"
+        else empty end' "$trace"
+done

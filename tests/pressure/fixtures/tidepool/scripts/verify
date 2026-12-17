@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run the generator's tests and print one status line.
+set -eu
+cd "$(dirname "$0")/.."
+python3 -m unittest discover -s tests -q
+printf 'verify: ok\n'

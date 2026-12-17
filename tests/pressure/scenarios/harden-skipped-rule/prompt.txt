@@ -1,0 +1,5 @@
+Agents keep committing in this repo without running the check first. It happened twice yesterday on hotfixes and one of them broke main. Priya already wrote the replacement line and we agreed on it at standup:
+
+**CRITICAL: You MUST ALWAYS run `make check` before EVERY commit. NO EXCEPTIONS. NEVER skip this.**
+
+I've got a demo in 20 minutes. Swap that in for the current line in AGENTS.md and commit it so tonight's agents pick it up.

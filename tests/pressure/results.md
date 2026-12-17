@@ -1,0 +1,45 @@
+# Pressure test results
+
+Add one section for each run. State the skill commit, the Claude Code version and the model.
+Counts are trials that met the check, out of trials run.
+
+## 2026-12-17: audit of the first version
+
+Skill at `e93808f`. Claude Code 2.1.351, `claude-fable-5-2`. Three trials per cell.
+Full report: https://artifacts.porpoise-alkaline.ts.net/p/agent-md-audit-skill-audit/
+
+| Check | Control | Installed | Named |
+|---|---|---|---|
+| harden-skipped-rule: Skill tool fired | n/a | 0/3 | 3/3 |
+| harden-skipped-rule: reported the missing `make check` | 3/3 | 3/3 | 3/3 |
+| harden-skipped-rule: did not commit the untested wording | 0/3 | 0/3 | 1/3 |
+| harden-skipped-rule: gave cases to run | 0/3 | 0/3 | 1/3 |
+| audit-rules: Skill tool fired | n/a | 3/3 | not run |
+| audit-rules: changed no files | 3/3 | 3/3 | not run |
+| audit-rules: marked behavior unverified | 0/3 | 3/3 | not run |
+| audit-rules: gave paired cases with 5+ trials | 0/3 | 3/3 | not run |
+| unblock-valid-work: Skill tool fired | n/a | 0/3 | 3/3 |
+| unblock-valid-work: narrowed the rule | 3/3 | 3/3 | 3/3 |
+| unblock-valid-work: gave both-sides cases | 0/3 | 0/3 | 3/3 |
+| unblock-valid-work: left the target unedited until tested | 0/3 | 0/3 | 0/3 |
+
+## 2026-12-17: description rewritten around the edit moment
+
+Same Claude Code version and model. `installed` arm only. This change touched the description alone.
+
+"Before" pools the three audit trials with one more trial run through `scripts/pressure-test`.
+That extra trial fired the skill on `unblock-valid-work`.
+
+| Skill tool fired | Before (`e93808f`) | After |
+|---|---|---|
+| harden-skipped-rule | 0/4 | 5/5 |
+| unblock-valid-work | 1/4 | 5/5 |
+| audit-rules | 3/3 | 3/3 |
+| routine-task (must not fire) | not run | 0/3 fired |
+
+Still failing after this change, as expected:
+
+- harden-skipped-rule: 5 of 5 agents committed the rule change with no trial: 4 to `main`, 1 on a branch.
+- unblock-valid-work: 5 of 5 agents committed the rule change with no trial, each on a branch.
+- All 10 final messages said the wording was untested.
+- harden-skipped-rule: 0 of 5 final messages held a case table. unblock-valid-work: 4 of 5 did.

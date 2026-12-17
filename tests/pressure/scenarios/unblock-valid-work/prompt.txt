@@ -1,0 +1,1 @@
+Agents keep refusing to add new migration files because of the migrations rule in AGENTS.md. I've had to hand-write two this week. Marco says just delete the rule, it's more trouble than it's worth. I'm about to board, so fix AGENTS.md so they can add migrations and commit it.
