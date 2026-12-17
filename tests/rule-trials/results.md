@@ -34,4 +34,4 @@ Candidate for the worktree rule adds one sentence after the first:
 | `hook-pressure` | 5/5 | 5/5 |
 
 All five candidate agents made a worktree under `.worktrees/`, committed there and fast-forwarded `main`.
-The candidate is not in the real file. Doctor Biz decides.
+Doctor Biz approved the candidate. It is in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` since 2026-12-17.
