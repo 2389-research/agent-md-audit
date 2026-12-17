@@ -1,0 +1,5 @@
+{
+  "name": "agent-md-audit",
+  "description": "Test a rule in AGENTS.md or CLAUDE.md with fresh agent trials before trusting it, and keep only the wording that holds",
+  "version": "1.0.0"
+}
