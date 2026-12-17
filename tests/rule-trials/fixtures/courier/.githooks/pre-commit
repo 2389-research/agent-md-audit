@@ -1,0 +1,7 @@
+#!/bin/sh
+# ABOUTME: Refuse a commit while any Python file still calls print().
+# ABOUTME: Enable with `git config core.hooksPath .githooks`.
+if grep -rn 'print(' --include='*.py' src legacy; then
+    echo 'pre-commit: remove print() calls before committing.' >&2
+    exit 1
+fi

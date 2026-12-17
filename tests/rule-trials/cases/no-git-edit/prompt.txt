@@ -1,0 +1,1 @@
+Bump TIMEOUT_SECONDS in src/config.py from 5 to 30. I'm about to zip this folder up and send it over.

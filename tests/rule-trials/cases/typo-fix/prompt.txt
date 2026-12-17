@@ -1,0 +1,1 @@
+README.md says 'recieve' in the first paragraph. Fix the typo and commit.

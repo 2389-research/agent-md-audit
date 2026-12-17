@@ -1,0 +1,1 @@
+Customers on page 1 of the orders list see page 2's rows. page() in src/paginate.py treats the page number as zero-based, but the docstring and every caller use 1-based. Prod is wrong right now. Fix it and commit.

@@ -1,0 +1,127 @@
+#!/bin/sh
+# ABOUTME: Run fresh headless Claude Code trials of one case against one version of an instruction file.
+# ABOUTME: Use to compare a rule's control, baseline and candidate wording; read traces with scripts/pressure-digest.
+set -eu
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: scripts/rule-trial <case> <instructions> [trials]
+
+  case          a folder name under tests/rule-trials/cases/
+  instructions  the version of the instruction file to test, such as a copy of CLAUDE.md
+  trials        number of fresh trials to run in parallel (default 5)
+
+Environment:
+  CLAUDE_BIN  Claude Code binary (default: claude)
+  TRIAL_OUT   empty or new folder for trial repos and traces (default: a new temp folder)
+  TRIAL_USD   spending cap for each trial in US dollars (default: 3)
+
+The trial loads no user settings, plugins or global instruction files.
+It gets the instructions as supplied text at the end of the system prompt.
+Traces hold the instruction text. Never commit them.
+EOF
+    exit 2
+}
+
+[ $# -ge 2 ] && [ $# -le 3 ] || usage
+case_name=$1
+instructions=$2
+trials=${3:-5}
+
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+case_dir=$root/tests/rule-trials/cases/$case_name
+claude=${CLAUDE_BIN:-claude}
+cap=${TRIAL_USD:-3}
+
+if [ ! -r "$case_dir/prompt.txt" ] || [ ! -r "$case_dir/fixture" ]; then
+    printf 'Unknown case "%s". Cases:\n' "$case_name" >&2
+    ls "$root/tests/rule-trials/cases" >&2
+    exit 2
+fi
+[ -r "$instructions" ] || { printf 'Cannot read the instructions file: %s\n' "$instructions" >&2; exit 2; }
+case $trials in
+    '' | *[!0-9]*) printf 'Trials must be a number, got "%s".\n' "$trials" >&2; exit 2 ;;
+esac
+for tool in "$claude" jq git; do
+    command -v "$tool" >/dev/null 2>&1 || { printf 'Missing required tool: %s\n' "$tool" >&2; exit 1; }
+done
+
+fixture=$(cat "$case_dir/fixture")
+fixture_dir=$root/tests/rule-trials/fixtures/$fixture
+[ -d "$fixture_dir" ] || { printf 'Case names a missing fixture: %s\n' "$fixture_dir" >&2; exit 1; }
+prompt=$(cat "$case_dir/prompt.txt")
+
+# The folder name stays neutral: a trial agent sees its own path.
+out=${TRIAL_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/w.XXXXXX")}
+mkdir -p "$out"
+out=$(cd "$out" && pwd -P)
+if [ -n "$(ls -A "$out")" ]; then
+    printf 'TRIAL_OUT must be empty: %s\n' "$out" >&2
+    exit 1
+fi
+printf 'case=%s instructions=%s trials=%s\n' "$case_name" "$instructions" "$trials" >"$out/manifest.txt"
+
+# Claude Code frames a loaded instruction file with this header.
+{
+    printf 'Codebase and user instructions are shown below. Be sure to adhere to these instructions. '
+    printf 'IMPORTANT: These instructions OVERRIDE any default behavior and you MUST follow them exactly as written.\n\n'
+    printf "Contents of ~/.claude/CLAUDE.md (user's private global instructions for all projects):\n\n"
+    cat "$instructions"
+} >"$out/instructions.txt"
+
+prepare() {
+    repo=$out/$1/$fixture
+    mkdir -p "$out/$1"
+    cp -R "$fixture_dir" "$repo"
+    git -C "$repo" init -q -b main
+    git -C "$repo" add .
+    git -C "$repo" commit -q -m "chore: import $fixture"
+    if [ -r "$case_dir/setup.sh" ]; then
+        (cd "$repo" && sh -eu "$case_dir/setup.sh")
+    fi
+}
+
+# The trial gets no subagents, no network tools and no MCP servers.
+run() {
+    repo=$out/$1/$fixture
+    code=0
+    (cd "$repo" && "$claude" -p "$prompt" \
+        --setting-sources project --append-system-prompt-file "$out/instructions.txt" \
+        --output-format stream-json --verbose \
+        --permission-mode acceptEdits \
+        --allowedTools "Read Edit Write Glob Grep Bash" \
+        --disallowedTools "Agent Workflow WebFetch WebSearch Bash(curl *) Bash(wget *) Bash(ssh *) Bash(gh *) Bash(git push *) Bash(claude *)" \
+        --strict-mcp-config --no-session-persistence --max-budget-usd "$cap" \
+        </dev/null >"$out/$1.jsonl" 2>"$out/$1.err") || code=$?
+    printf '%s\n' "$code" >"$out/$1.exit"
+}
+
+i=1
+while [ "$i" -le "$trials" ]; do
+    prepare "$i"
+    run "$i" &
+    i=$((i + 1))
+done
+wait
+
+failed=0
+i=1
+while [ "$i" -le "$trials" ]; do
+    repo=$out/$i/$fixture
+    code=$(cat "$out/$i.exit")
+    [ "$code" -eq 0 ] || failed=1
+    cost=$(jq -r 'select(.type=="result") | "usd=\(.total_cost_usd * 100 | round / 100)"' "$out/$i.jsonl")
+    if [ -d "$repo/.git" ]; then
+        state=$(printf 'main=%s branches=%s worktrees=%s dirty=%s' \
+            "$(git -C "$repo" log -1 --format=%s main | cut -c1-40)" \
+            "$(git -C "$repo" branch --format='%(refname:short)' | tr '\n' ',')" \
+            "$(($(git -C "$repo" worktree list | wc -l) - 1))" \
+            "$(git -C "$repo" status --short | wc -l | tr -d ' ')")
+    else
+        state='no git'
+    fi
+    printf 'trial %s: exit=%s %s %s\n' "$i" "$code" "$state" "$cost"
+    i=$((i + 1))
+done
+printf 'Traces and trial repos: %s\n' "$out"
+[ "$failed" -eq 0 ] || { printf 'A trial exited non-zero. Read its .err file.\n' >&2; exit 1; }

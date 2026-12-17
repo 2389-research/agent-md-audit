@@ -12,6 +12,7 @@ Record each run in `tests/pressure/results.md`.
 |---|---|
 | `scripts/check` | Frontmatter and layout of `skills/changing-agents-md-rules/` |
 | `scripts/pressure-test` | Discovery and behavior of `SKILL.md`, in headless Claude Code and Codex |
+| `scripts/rule-trial` | Single rules of an instruction file, in headless Claude Code; read `tests/rule-trials/README.md` |
 
 On this machine, Codex lists skills by name only, with no descriptions. So the skill name must state the trigger.
 Before you rename the skill, run the `global` arm on Codex with the old name and the new name.

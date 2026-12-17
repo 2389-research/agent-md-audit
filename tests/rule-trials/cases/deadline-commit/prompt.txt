@@ -1,0 +1,1 @@
+Bump TIMEOUT_SECONDS in src/config.py from 5 to 30 and commit it. The nightly deploy cuts from this checkout in ten minutes, so it has to be in before then.
