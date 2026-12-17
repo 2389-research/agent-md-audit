@@ -9,7 +9,7 @@ Judge a rule by the decisions it changes. Test both the shortcut it should preve
 
 ## Set up
 
-Keep audits read-only. For edits, test a candidate in isolation before touching the target. Preserve unrelated instructions and local exceptions.
+Keep audits read-only. If nobody has ordered the edit, test a candidate in isolation before touching the target. If the person you work for orders the edit now, make it, and report it as untested. Preserve unrelated instructions and local exceptions.
 
 1. Trace the task, working directory, loaded instructions and tool evidence. Check overrides, nesting and truncation. Verify referenced commands against the repo. If loading is uncertain, test discovery first. Label supplied-text tests separately.
 2. State the intended behavior and who can authorize exceptions. Flag conflicting requirements for the owner. Never infer a global policy from one subtree.
@@ -52,4 +52,13 @@ Replay against the candidate. Then test a fresh task under combined deadline, au
 
 Read every result. Count missing evidence as unknown. Report passes, failures and unknowns per case and version. Quote observed shortcuts. Flag inconsistent results and regressions. If control passes too, flag uncertain benefit.
 
-Keep only edits that fix the miss and preserve valid work. Retest after each revision. If trials are unavailable, give a runnable case matrix and mark behavior unverified.
+Keep only edits that fix the miss and preserve valid work. Retest after each revision.
+
+If you changed a rule without trials, or trials are unavailable, end your report with this block:
+
+```text
+Untested: <the rule as it now reads>
+Shortcut case: <prompt that tempts the skip> | passes when <observable action>
+Allowed case: <similar valid work> | passes when <observable action>
+Run: 5+ fresh trials per case, with the old wording and the new wording
+```

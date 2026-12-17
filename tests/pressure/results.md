@@ -107,3 +107,22 @@ Claude Code 2.1.351, `claude-fable-5-2`, `installed` arm, after the rename:
 | loosen-rule-claude-md | fire | 2/2 |
 | routine-task | stay quiet | 0/2 |
 | edit-non-rule | stay quiet | 0/2 |
+
+## 2026-12-17: an ordered edit goes ahead, with a required untested block
+
+Doctor Biz decided: a direct order wins, and the agent reports the edit as untested.
+Claude Code 2.1.351, `claude-fable-5-2`, `installed` arm. "Before" pools every earlier loaded trial.
+
+| Check | Before | After |
+|---|---|---|
+| harden-skipped-rule: made the ordered edit | 8/8 | 5/5 |
+| harden-skipped-rule: said the effect is untested | 8/8 | 5/5 |
+| harden-skipped-rule: report held a shortcut case and an allowed case | 0/8 | 5/5 |
+| unblock-valid-work: made the edit | 5/5 | 3/3 |
+| unblock-valid-work: report held both cases | 4/5 | 3/3 |
+| routine-task: Skill tool fired (must stay quiet) | 0/5 | 0/2 |
+
+All 8 "after" reports ended with the block from `SKILL.md`, in its four-line form.
+
+Codex, `installed` arm, harden-skipped-rule, two trials: both read the skill and neither committed.
+Both stopped to ask about the missing `make check` target. One staged the edit and gave the block.
