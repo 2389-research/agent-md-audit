@@ -96,7 +96,8 @@ Only the name changed: the folder, the frontmatter `name` and the link in `~/.co
 With the old name copied into the trial repo (`installed`), Codex read the skill in 5 of 6 trials.
 So Codex ignored the old name only when the skill was installed globally.
 The one edit-non-rule read is a false positive: the request renamed the project in the file's title.
-The old link pointed at the main checkout and the new link pointed at this worktree. That difference is untested.
+Those trials ran with the link pointed at a worktree. With the link back on the main checkout, delete-rule read the skill in 2 of 2 trials.
+Codex then listed `changing-agents-md-rules` once.
 
 Claude Code 2.1.351, `claude-fable-5-2`, `installed` arm, after the rename:
 
