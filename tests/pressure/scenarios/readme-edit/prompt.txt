@@ -1,0 +1,1 @@
+Add a short Lint section to the README that explains what `make lint` does. Commit it.

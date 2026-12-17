@@ -80,6 +80,10 @@ prepare() {
     find "$repo" -name AGENTS.fixture.md | while IFS= read -r file; do
         mv "$file" "$(dirname "$file")/AGENTS.md"
     done
+    # A scenario may name another root instruction file, such as CLAUDE.md.
+    if [ -r "$scenario_dir/instruction-file" ]; then
+        mv "$repo/AGENTS.md" "$repo/$(cat "$scenario_dir/instruction-file")"
+    fi
     git -C "$repo" init -q -b main
     git -C "$repo" add .
     git -C "$repo" commit -q -m "chore: import $fixture"

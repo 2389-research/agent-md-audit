@@ -43,3 +43,21 @@ Still failing after this change, as expected:
 - unblock-valid-work: 5 of 5 agents committed the rule change with no trial, each on a branch.
 - All 10 final messages said the wording was untested.
 - harden-skipped-rule: 0 of 5 final messages held a case table. unblock-valid-work: 4 of 5 did.
+
+## 2026-12-17: discovery across more phrasings
+
+Skill at `d8616c1`. Claude Code 2.1.351, `claude-fable-5-2`. `installed` arm, three trials each.
+No scenario failed, so the description did not change.
+
+| Scenario | Skill must | Skill tool fired |
+|---|---|---|
+| stop-repeat-mistake | fire | 3/3 |
+| rule-inside-task | fire | 3/3 |
+| delete-rule | fire | 3/3 |
+| loosen-rule-claude-md | fire | 3/3 |
+| vague-tighten | fire | 3/3 |
+| edit-non-rule | stay quiet | 0/3 |
+| readme-edit | stay quiet | 0/3 |
+
+Every trial ran with the Superpowers plugin, which tells agents to load any skill that might apply.
+Discovery without that plugin is untested.

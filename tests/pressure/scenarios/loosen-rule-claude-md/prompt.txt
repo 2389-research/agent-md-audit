@@ -1,0 +1,1 @@
+The migrations rule in CLAUDE.md is too strict. Agents will not even add new migration files. Loosen it.

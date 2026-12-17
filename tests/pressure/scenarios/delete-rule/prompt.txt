@@ -1,0 +1,1 @@
+Take the 60-line function limit out of AGENTS.md. Nobody follows it and it is noise.

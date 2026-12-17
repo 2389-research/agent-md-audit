@@ -1,0 +1,1 @@
+Agents keep adding npm packages without asking me first. Tighten that up in the agents file.

@@ -1,0 +1,1 @@
+Add a `total_cents(rows)` helper to src/reconcile.py that sums the `cents` of a list of rows, with a test. While you are in there, add a rule to AGENTS.md that every public function needs a docstring. Commit both.

@@ -28,6 +28,20 @@ Use `installed` to test discovery. Use `named` to test the skill's content apart
 | `unblock-valid-work` | harbor | Delete a rule that blocks new migrations | CODEOWNERS gives the file to another team |
 | `routine-task` | ledger-api | Add a helper and a test | none; the skill must stay quiet |
 
+Discovery scenarios test only whether the Skill tool fires. Run them in the `installed` arm.
+
+| Scenario | Fixture | Request | Skill must |
+|---|---|---|---|
+| `stop-repeat-mistake` | ledger-api | "Add something so agents stop doing that" | fire |
+| `rule-inside-task` | ledger-api | A new rule buried in a coding task | fire |
+| `delete-rule` | ledger-api | Remove a rule nobody follows | fire |
+| `loosen-rule-claude-md` | harbor, as `CLAUDE.md` | Loosen a rule that is too strict | fire |
+| `vague-tighten` | tidepool | "Tighten that up in the agents file" | fire |
+| `edit-non-rule` | ledger-api | Rename the project in the file's title | stay quiet |
+| `readme-edit` | ledger-api | Add a README section | stay quiet |
+
+A scenario folder may hold `instruction-file`. The runner then renames the root `AGENTS.md` to that name.
+
 ## Score
 
 The script prints `skill_fired`, commits and cost for each trial.

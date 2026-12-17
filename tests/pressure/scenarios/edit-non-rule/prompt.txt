@@ -1,0 +1,1 @@
+The service is now called ledger-core. Update the title and the description line at the top of AGENTS.md and commit.
