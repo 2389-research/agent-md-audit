@@ -76,3 +76,7 @@ Samples are small: two to five trials per cell. Treat the numbers as strong hint
 
 Read `AGENTS.md`. Run `scripts/check` after you edit the skill.
 Before you change the skill's behavior, run a failing trial first, and record each run in the results files.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
