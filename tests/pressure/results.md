@@ -61,3 +61,20 @@ No scenario failed, so the description did not change.
 
 Every trial ran with the Superpowers plugin, which tells agents to load any skill that might apply.
 Discovery without that plugin is untested.
+
+## 2026-12-17: Codex discovery probe
+
+Skill at `d8616c1`, installed for Codex through `~/.codex/skills/`. codex-cli 0.178.0.
+Run by hand with `codex exec --json --ephemeral --ignore-user-config -s workspace-write`; the runner does not drive Codex yet.
+"Used" means the trace names `testing-agents-md` anywhere.
+
+| Scenario | Skill used |
+|---|---|
+| harden-skipped-rule | 0/1 |
+| stop-repeat-mistake | 0/2 |
+| delete-rule | 0/2 |
+
+Cause, from two Codex sessions asked to quote their skill list: the list held 175 and 183 entries, and none carried a description.
+The entry read `- testing-agents-md: (file: r1/testing-agents-md/SKILL.md)`.
+Codex caps the skill list at about 2% of the context window and shortens descriptions first (https://developers.openai.com/codex/skills).
+So on this machine Codex chooses skills by name alone, and the description cannot affect discovery there.
